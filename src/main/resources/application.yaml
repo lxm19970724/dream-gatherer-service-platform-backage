@@ -1,0 +1,24 @@
+spring:
+  application:
+    name: dream-gatherer-service-platform-backage
+  datasource:
+    url: "jdbc:mysql://localhost:3306/dream_gatherer_service_platform?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai"
+    username: root
+    password: "986464"
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  sql:
+    init:
+      mode: never
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
+jwt:
+  secret: change-this-to-a-32-chars-random-secret-key
+  expiration: 86400000
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
