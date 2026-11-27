@@ -8,10 +8,10 @@ INSERT INTO platform_user (account,name,password_hash,role,status,created_by,cre
 ('ops@xingyuan','运维·陈工','{noop}Xy@2026#senior','senior','active','dev@xingyuan',NOW(),NOW()),
 ('sales@xingyuan','销售·小林','{noop}Xy@2026#basic','basic','active','dev@xingyuan',NOW(),NOW());
 
-INSERT INTO tenant (id,name,short_name,avatar,level,leader,cap,founded,created_at,expire_at,status,deal_price,term_months,price_note,price_updated_at,price_updated_by) VALUES
-('T000001','箱庭·潇湘雨轩','潇湘雨轩','league',6,'烟火',100,'2021-10-11',NOW(),DATE_ADD(CURDATE(),INTERVAL 1 YEAR),'active',6800,12,'标准价',NOW(),'dev@xingyuan'),
-('T000002','星渊·长夜未央','长夜未央','runner-up',6,'南國战神',100,'2021-10-11',NOW(),DATE_ADD(CURDATE(),INTERVAL 20 DAY),'expiring',6800,12,'标准价',NOW(),'dev@xingyuan'),
-('T000003','流光· Until Dawn','Until Dawn','champion',6,'浅蓝',100,'2021-10-11',NOW(),DATE_ADD(CURDATE(),INTERVAL 3 YEAR),'active',5600,36,'三年长约优惠（销售谈判）',NOW(),'ops@xingyuan');
+INSERT INTO tenant (id,name,family_code,location,avatar,level,leader,cap,founded,created_at,expire_at,status,deal_price,term_months,term_unit,price_note,price_updated_at,price_updated_by) VALUES
+('T000001','箱庭·潇湘雨轩','XT-XY','上海市/上海市/浦东新区','league',6,'烟火',100,'2021-10-11',NOW(),DATE_ADD(CURDATE(),INTERVAL 1 YEAR),'active',6800,12,'month','标准价',NOW(),'dev@xingyuan'),
+('T000002','星渊·长夜未央','XY-CY','广东省/深圳市/南山区','runner-up',6,'南國战神',100,'2021-10-11',NOW(),DATE_ADD(CURDATE(),INTERVAL 20 DAY),'expiring',6800,12,'month','标准价',NOW(),'dev@xingyuan'),
+('T000003','流光· Until Dawn','LG-UD','浙江省/杭州市/西湖区','champion',6,'浅蓝',100,'2021-10-11',NOW(),DATE_ADD(CURDATE(),INTERVAL 3 YEAR),'active',5600,36,'month','三年长约优惠（销售谈判）',NOW(),'ops@xingyuan');
 
 INSERT INTO tenant_admin (tenant_id,account,name,password_hash,status,issuer,created_at) VALUES
 ('T000001','admin1@xingyuan','潇湘雨轩管理员','{noop}Xy@2026#t001','active','星渊服务平台',NOW()),

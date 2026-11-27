@@ -10,6 +10,7 @@ import com.dreamgathererservice.dreamgathererserviceplatformbackage.module.platf
 import com.dreamgathererservice.dreamgathererserviceplatformbackage.module.platformuser.vo.PlatformUserVO;
 import com.dreamgathererservice.dreamgathererserviceplatformbackage.security.LoginUser;
 import com.dreamgathererservice.dreamgathererserviceplatformbackage.security.RequireAction;
+import com.dreamgathererservice.dreamgathererserviceplatformbackage.security.TokenUtil;
 import com.dreamgathererservice.dreamgathererserviceplatformbackage.util.LogHelper;
 import com.dreamgathererservice.dreamgathererserviceplatformbackage.util.PasswordGenerator;
 import lombok.Data;
@@ -25,6 +26,7 @@ public class PlatformUserService {
     private final PlatformUserMapper userMapper;
     private final PasswordGenerator passwordGenerator;
     private final LogHelper logHelper;
+    private final TokenUtil tokenUtil;
 
     public List<PlatformUserVO> list() {
         return userMapper.selectList(Wrappers.lambdaQuery(PlatformUser.class).orderByAsc(PlatformUser::getId))
@@ -75,6 +77,8 @@ public class PlatformUserService {
         if (u == null) throw new BusinessException("账号不存在");
         u.setStatus("active".equals(u.getStatus()) ? "disabled" : "active");
         userMapper.updateById(u);
+        // 停用时立即失效该账号所有已签发 token
+        if ("disabled".equals(u.getStatus())) tokenUtil.bump(u.getAccount());
         logHelper.operation("active".equals(u.getStatus()) ? "启用平台账号" : "停用平台账号", u.getAccount(), u.getName());
     }
 
@@ -92,6 +96,8 @@ public class PlatformUserService {
         String raw = passwordGenerator.randomPlain();
         u.setPasswordHash(passwordGenerator.hash(raw));
         userMapper.updateById(u);
+        // 重置密码后立即失效该账号所有旧 token
+        tokenUtil.bump(u.getAccount());
         logHelper.operation("重置平台账号密码", u.getAccount(), u.getName());
         ResetPwdResult result = new ResetPwdResult();
         result.setAccount(u.getAccount());

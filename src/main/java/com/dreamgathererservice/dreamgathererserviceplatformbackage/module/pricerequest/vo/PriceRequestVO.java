@@ -11,6 +11,8 @@ public class PriceRequestVO {
     private String tenantName;
     private String applicantName;
     private Integer months;
+    /** 时长单位 day/month */
+    private String termUnit;
     private Integer currentPrice;
     private Integer requestedPrice;
     private String reason;
@@ -28,6 +30,7 @@ public class PriceRequestVO {
         vo.setTenantName(r.getTenantName());
         vo.setApplicantName(r.getApplicantName());
         vo.setMonths(r.getMonths());
+        vo.setTermUnit(r.getTermUnit());
         vo.setCurrentPrice(r.getCurrentPrice());
         vo.setRequestedPrice(r.getRequestedPrice());
         vo.setReason(r.getReason());

@@ -17,6 +17,8 @@ public class RenewalRecord {
     @TableField("tenant_name")
     private String tenantName;
     private Integer months;
+    @TableField("term_unit")
+    private String termUnit;
     private Integer amount;
     @TableField("payment_date")
     private LocalDate paymentDate;

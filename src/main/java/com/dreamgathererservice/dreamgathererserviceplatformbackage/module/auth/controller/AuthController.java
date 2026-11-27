@@ -1,6 +1,7 @@
 package com.dreamgathererservice.dreamgathererserviceplatformbackage.module.auth.controller;
 
 import com.dreamgathererservice.dreamgathererserviceplatformbackage.common.R;
+import com.dreamgathererservice.dreamgathererserviceplatformbackage.security.TokenUtil;
 import com.dreamgathererservice.dreamgathererserviceplatformbackage.module.auth.dto.LoginReq;
 import com.dreamgathererservice.dreamgathererserviceplatformbackage.module.auth.dto.PasswordReq;
 import com.dreamgathererservice.dreamgathererserviceplatformbackage.module.auth.service.AuthService;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class AuthController {
     private final AuthService authService;
+    private final TokenUtil tokenUtil;
 
     @Operation(summary = "登录", description = "账号密码登录，成功返回 JWT token；无需 Bearer 认证")
     @PostMapping("/login")
@@ -36,6 +38,16 @@ public class AuthController {
     @PutMapping("/password")
     public R<Void> changePassword(@Valid @RequestBody PasswordReq req) {
         authService.changePassword(req);
+        return R.ok();
+    }
+
+    @Operation(summary = "登出", description = "服务端吊销当前 token，立即失效")
+    @PostMapping("/logout")
+    public R<Void> logout(HttpServletRequest http) {
+        String auth = http.getHeader("Authorization");
+        if (auth != null && auth.startsWith("Bearer ")) {
+            tokenUtil.revoke(auth.substring(7));
+        }
         return R.ok();
     }
 }

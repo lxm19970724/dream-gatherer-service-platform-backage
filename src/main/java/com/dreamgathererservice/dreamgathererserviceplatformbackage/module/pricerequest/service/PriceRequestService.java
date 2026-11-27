@@ -45,6 +45,7 @@ public class PriceRequestService {
         pr.setApplicant(cur == null ? "system" : cur.getAccount());
         pr.setApplicantName(cur == null ? "" : cur.getName());
         pr.setMonths(req.getMonths());
+        pr.setTermUnit("day".equalsIgnoreCase(req.getTermUnit()) ? "day" : "month");
         pr.setCurrentPrice(t.getDealPrice());
         pr.setRequestedPrice(req.getRequestedPrice());
         pr.setReason(req.getReason() == null ? "" : req.getReason().trim());
@@ -75,13 +76,15 @@ public class PriceRequestService {
             if (t != null) {
                 t.setDealPrice(pr.getRequestedPrice());
                 t.setTermMonths(pr.getMonths());
+                t.setTermUnit("day".equalsIgnoreCase(pr.getTermUnit()) ? "day" : "month");
                 t.setPriceNote(pr.getReason() == null || pr.getReason().isBlank() ? "审批通过的约定成交价" : pr.getReason());
                 t.setPriceUpdatedAt(LocalDateTime.now());
                 t.setPriceUpdatedBy(account);
                 tenantMapper.updateById(t);
             }
         }
+        String termText = pr.getMonths() + ("day".equalsIgnoreCase(pr.getTermUnit()) ? " 天" : " 个月");
         logHelper.operation(approved ? "审批通过租户成交价" : "驳回租户改价申请", pr.getTenantName(),
-                pr.getCurrentPrice() + " → " + pr.getRequestedPrice() + " 元/年（" + pr.getMonths() + " 个月）");
+                pr.getCurrentPrice() + " → " + pr.getRequestedPrice() + " 元/年（" + termText + "）");
     }
 }

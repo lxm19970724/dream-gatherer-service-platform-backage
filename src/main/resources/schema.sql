@@ -26,14 +26,17 @@ CREATE TABLE IF NOT EXISTS platform_plan (
 
 CREATE TABLE IF NOT EXISTS tenant (
   id VARCHAR(32) NOT NULL COMMENT '业务号 T000001',
-  name VARCHAR(100) NOT NULL, short_name VARCHAR(50) NOT NULL,
-  avatar VARCHAR(32) NOT NULL DEFAULT 'league' COMMENT '头像预设ID，对应前端 /avatars/*.jpg',
+  name VARCHAR(100) NOT NULL,
+  family_code VARCHAR(64) NOT NULL DEFAULT '' COMMENT '家族编号',
+  location VARCHAR(200) NOT NULL DEFAULT '' COMMENT '家族所在地：省/市/区',
+  avatar MEDIUMTEXT NOT NULL COMMENT '家族头像：预设ID 或 data:image/...;base64 图片',
   level SMALLINT NOT NULL DEFAULT 1, leader VARCHAR(50) NOT NULL DEFAULT '—',
   cap INT NOT NULL DEFAULT 0, founded DATE NULL,
   created_at DATETIME NOT NULL, expire_at DATE NOT NULL,
   status VARCHAR(16) NOT NULL DEFAULT 'active' COMMENT 'active/expiring/expired/locked',
   deal_price INT UNSIGNED NOT NULL COMMENT '该租户成交年费，一单一价',
-  term_months SMALLINT UNSIGNED NOT NULL COMMENT '订购月数 6/12/24/36',
+  term_months SMALLINT UNSIGNED NOT NULL COMMENT '时长数值（配合 term_unit）',
+  term_unit VARCHAR(8) NOT NULL DEFAULT 'month' COMMENT '时长单位 day/month',
   price_note VARCHAR(200) NOT NULL DEFAULT '',
   price_updated_at DATETIME NULL, price_updated_by VARCHAR(64) NULL,
   PRIMARY KEY (id), KEY idx_t_status (status), KEY idx_t_expire (expire_at)
@@ -53,7 +56,7 @@ CREATE TABLE IF NOT EXISTS price_request (
   id VARCHAR(32) NOT NULL COMMENT 'PR0001',
   tenant_id VARCHAR(32) NOT NULL, tenant_name VARCHAR(100) NOT NULL COMMENT '改名不影响历史快照',
   applicant VARCHAR(64) NOT NULL, applicant_name VARCHAR(50) NOT NULL,
-  months SMALLINT UNSIGNED NOT NULL, current_price INT UNSIGNED NOT NULL,
+  months SMALLINT UNSIGNED NOT NULL, term_unit VARCHAR(8) NOT NULL DEFAULT 'month', current_price INT UNSIGNED NOT NULL,
   requested_price INT UNSIGNED NOT NULL, reason VARCHAR(300) NOT NULL DEFAULT '',
   status VARCHAR(16) NOT NULL DEFAULT 'pending' COMMENT 'pending/approved/rejected',
   submitted_at DATETIME NOT NULL, reviewer VARCHAR(64) NULL, reviewed_at DATETIME NULL,
@@ -63,7 +66,7 @@ CREATE TABLE IF NOT EXISTS price_request (
 
 CREATE TABLE IF NOT EXISTS renewal_record (
   id VARCHAR(32) NOT NULL, tenant_id VARCHAR(32) NOT NULL, tenant_name VARCHAR(100) NOT NULL,
-  months SMALLINT UNSIGNED NOT NULL, amount INT UNSIGNED NOT NULL COMMENT '成交年费×月数/12',
+  months SMALLINT UNSIGNED NOT NULL, term_unit VARCHAR(8) NOT NULL DEFAULT 'month', amount INT UNSIGNED NOT NULL COMMENT '成交年费×时长折算',
   payment_date DATE NOT NULL, expire_at DATE NOT NULL,
   method VARCHAR(32) NOT NULL DEFAULT '对公转账', operator VARCHAR(64) NOT NULL,
   PRIMARY KEY (id), KEY idx_rr_tenant (tenant_id)

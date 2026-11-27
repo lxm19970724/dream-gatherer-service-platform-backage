@@ -28,6 +28,8 @@
     </scm>
     <properties>
         <java.version>21</java.version>
+        <!-- 锁定兼容高版本 JDK 的 Lombok，避免 TypeTag::UNKNOWN 编译失败 -->
+        <lombok.version>1.18.48</lombok.version>
     </properties>
     <dependencies>
         <dependency>
@@ -72,8 +74,12 @@
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
             <version>2.6.0</version>
         </dependency>
+        <!-- 家族名称转全拼，用于生成租户分发账号（如 箱庭·潇湘雨轩 → xiangtingxiaoxiangyuxuan@jumengzhe） -->
         <dependency>
-            <groupId>org.projectlombok</groupId><artifactId>lombok</artifactId><optional>true</optional>
+            <groupId>com.belerweb</groupId><artifactId>pinyin4j</artifactId><version>2.5.1</version>
+        </dependency>
+        <dependency>
+            <groupId>org.projectlombok</groupId><artifactId>lombok</artifactId><version>${lombok.version}</version><optional>true</optional>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -100,9 +106,10 @@
                         <configuration>
                             <annotationProcessorPaths>
                                 <path>
-                                    <groupId>org.projectlombok</groupId>
-                                    <artifactId>lombok</artifactId>
-                                </path>
+                                <groupId>org.projectlombok</groupId>
+                                <artifactId>lombok</artifactId>
+                                <version>${lombok.version}</version>
+                            </path>
                             </annotationProcessorPaths>
                         </configuration>
                     </execution>
@@ -115,9 +122,10 @@
                         <configuration>
                             <annotationProcessorPaths>
                                 <path>
-                                    <groupId>org.projectlombok</groupId>
-                                    <artifactId>lombok</artifactId>
-                                </path>
+                                <groupId>org.projectlombok</groupId>
+                                <artifactId>lombok</artifactId>
+                                <version>${lombok.version}</version>
+                            </path>
                             </annotationProcessorPaths>
                         </configuration>
                     </execution>

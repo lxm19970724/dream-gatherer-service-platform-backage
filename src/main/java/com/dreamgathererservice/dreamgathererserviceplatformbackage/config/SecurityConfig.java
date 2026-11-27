@@ -5,6 +5,7 @@ import com.dreamgathererservice.dreamgathererserviceplatformbackage.module.platf
 import com.dreamgathererservice.dreamgathererserviceplatformbackage.module.platformuser.mapper.PlatformUserMapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -30,6 +31,9 @@ import java.util.Map;
 public class SecurityConfig {
     private final JwtFilter jwtFilter;
     private final PlatformUserMapper platformUserMapper;
+
+    @Value("${app.cors-allowed-origins:http://localhost:5173,http://127.0.0.1:5173}")
+    private String corsAllowedOrigins;
 
     /** 支持 {noop}（演示）与 {bcrypt}（正式）两种密码前缀 */
     @Bean
@@ -79,16 +83,21 @@ public class SecurityConfig {
         return config.getAuthenticationManager();
     }
 
-    /** Spring Security 层放行跨域预检请求 */
+    /** Spring Security 层跨域：仅允许配置白名单内的来源，不再使用 * */
     private org.springframework.web.cors.CorsConfigurationSource corsSource() {
         org.springframework.web.cors.CorsConfiguration conf = new org.springframework.web.cors.CorsConfiguration();
-        conf.addAllowedOriginPattern("*");
-        conf.addAllowedMethod("*");
-        conf.addAllowedHeader("*");
+        String[] origins = corsAllowedOrigins == null ? new String[0]
+                : java.util.Arrays.stream(corsAllowedOrigins.split(","))
+                    .map(String::trim).filter(s -> !s.isEmpty()).toArray(String[]::new);
+        if (origins.length > 0) conf.setAllowedOrigins(java.util.List.of(origins));
+        conf.setAllowedMethods(java.util.List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        conf.setAllowedHeaders(java.util.List.of("Authorization", "Content-Type"));
+        conf.setExposedHeaders(java.util.List.of("Authorization"));
         conf.setAllowCredentials(true);
+        conf.setMaxAge(3600L);
         org.springframework.web.cors.UrlBasedCorsConfigurationSource source =
                 new org.springframework.web.cors.UrlBasedCorsConfigurationSource();
-        source.registerCorsConfiguration("/**", conf);
+        source.registerCorsConfiguration("/api/**", conf);
         return source;
     }
 }

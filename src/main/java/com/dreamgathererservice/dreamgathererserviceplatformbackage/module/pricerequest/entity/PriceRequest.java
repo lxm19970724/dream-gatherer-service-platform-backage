@@ -20,6 +20,8 @@ public class PriceRequest {
     @TableField("applicant_name")
     private String applicantName;
     private Integer months;
+    @TableField("term_unit")
+    private String termUnit;
     @TableField("current_price")
     private Integer currentPrice;
     @TableField("requested_price")

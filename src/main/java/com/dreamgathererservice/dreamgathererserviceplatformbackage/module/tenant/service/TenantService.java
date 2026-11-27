@@ -24,6 +24,11 @@ import com.dreamgathererservice.dreamgathererserviceplatformbackage.security.Log
 import com.dreamgathererservice.dreamgathererserviceplatformbackage.security.RequireAction;
 import com.dreamgathererservice.dreamgathererserviceplatformbackage.util.LogHelper;
 import com.dreamgathererservice.dreamgathererserviceplatformbackage.util.PasswordGenerator;
+import net.sourceforge.pinyin4j.PinyinHelper;
+import net.sourceforge.pinyin4j.format.HanyuPinyinCaseType;
+import net.sourceforge.pinyin4j.format.HanyuPinyinOutputFormat;
+import net.sourceforge.pinyin4j.format.HanyuPinyinToneType;
+import net.sourceforge.pinyin4j.format.HanyuPinyinVCharType;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -54,6 +59,28 @@ public class TenantService {
         private boolean pendingRequest;
     }
 
+    /** 时长单位归一：day / month，空值按 month 兼容历史数据 */
+    static String unit(String raw) {
+        return "day".equalsIgnoreCase(raw) ? "day" : "month";
+    }
+
+    /** 按单位推进到期日：day=按天，month=按月 */
+    static LocalDate plusTerm(LocalDate base, int value, String rawUnit) {
+        return "day".equals(unit(rawUnit)) ? base.plusDays(value) : base.plusMonths(value);
+    }
+
+    /** 时长展示文案：3 天 / 12 个月 */
+    static String termLabel(int value, String rawUnit) {
+        return value + ("day".equals(unit(rawUnit)) ? " 天" : " 个月");
+    }
+
+    /** 按年费与时长折算金额：天=price×天数/365，月=price×月数/12 */
+    static int termAmount(int yearlyPrice, int value, String rawUnit) {
+        return (int) Math.round("day".equals(unit(rawUnit))
+                ? yearlyPrice * value / 365.0
+                : yearlyPrice * value / 12.0);
+    }
+
     public PageResult<TenantVO> list(String keyword, String status, int page, int size) {
         IPage<Tenant> p = tenantMapper.selectPage(new Page<>(page, size),
                 Wrappers.lambdaQuery(Tenant.class)
@@ -82,24 +109,28 @@ public class TenantService {
         boolean privileged = cur != null && PlatformRoleAllows.editPrice(cur.getRole());
         boolean pending = negotiated && !privileged;
 
-        String account = nextAccount();
+        String familyName = req.getName().trim();
+        String account = nextAccount(familyName);
         String id = "T" + String.format("%06d", System.currentTimeMillis() % 1_000_000);
         String rawPwd = passwordGenerator.randomPlain();
 
         Tenant t = new Tenant();
         t.setId(id);
-        t.setName(req.getName().trim());
-        t.setShortName(req.getShortName().trim());
+        t.setName(familyName);
+        t.setFamilyCode(req.getFamilyCode() == null ? "" : req.getFamilyCode().trim());
+        t.setLocation(req.getLocation() == null ? "" : req.getLocation().trim());
         t.setAvatar(req.getAvatar() == null || req.getAvatar().isBlank() ? "league" : req.getAvatar());
         t.setLevel(1);
         t.setLeader("—");
         t.setCap(100);
         t.setFounded(LocalDate.now());
         t.setCreatedAt(LocalDateTime.now());
-        t.setExpireAt(LocalDate.now().plusMonths(req.getMonths()));
+        String addUnit = unit(req.getTermUnit());
+        t.setExpireAt(plusTerm(LocalDate.now(), req.getMonths(), addUnit));
         t.setStatus("active");
         t.setDealPrice(pending ? standard : requested);
         t.setTermMonths(req.getMonths());
+        t.setTermUnit(addUnit);
         t.setPriceNote(pending ? "优惠价申请审批中" : negotiated ? "销售约定成交价" : "标准价");
         t.setPriceUpdatedAt(LocalDateTime.now());
         t.setPriceUpdatedBy(pending ? "—" : cur == null ? "system" : cur.getAccount());
@@ -108,7 +139,8 @@ public class TenantService {
         TenantAdmin admin = new TenantAdmin();
         admin.setTenantId(id);
         admin.setAccount(account);
-        admin.setName(req.getShortName().trim() + "管理员");
+        // 分发账号显示名直接使用家族名称，便于家族端从登录信息展示
+        admin.setName(familyName);
         admin.setPasswordHash(passwordGenerator.hash(rawPwd));
         admin.setStatus("active");
         admin.setIssuer("聚梦者服务平台");
@@ -147,8 +179,10 @@ public class TenantService {
     public void renew(String id, RenewReq req) {
         Tenant t = tenantMapper.selectById(id);
         if (t == null) throw new BusinessException("租户不存在");
-        t.setExpireAt(t.getExpireAt().plusMonths(req.getMonths()));
+        String renewUnit = unit(req.getTermUnit());
+        t.setExpireAt(plusTerm(t.getExpireAt(), req.getMonths(), renewUnit));
         t.setTermMonths(req.getMonths());
+        t.setTermUnit(renewUnit);
         t.setStatus("active");
         tenantMapper.updateById(t);
         TenantAdmin admin = adminMapper.selectOne(
@@ -162,13 +196,14 @@ public class TenantService {
         r.setTenantId(id);
         r.setTenantName(t.getName());
         r.setMonths(req.getMonths());
-        r.setAmount((int) Math.round(t.getDealPrice() * req.getMonths() / 12.0));
+        r.setTermUnit(renewUnit);
+        r.setAmount(termAmount(t.getDealPrice(), req.getMonths(), renewUnit));
         r.setPaymentDate(LocalDate.now());
         r.setExpireAt(t.getExpireAt());
         r.setMethod("对公转账");
         r.setOperator(LoginUser.current() == null ? "system" : LoginUser.current().getAccount());
         renewalMapper.insert(r);
-        logHelper.operation("租户续费", t.getName(), "续费 " + req.getMonths() + " 个月，延长至 " + t.getExpireAt());
+        logHelper.operation("租户续费", t.getName(), "续费 " + termLabel(req.getMonths(), renewUnit) + "，延长至 " + t.getExpireAt());
     }
 
     @RequireAction(PlatformAction.RESET_PASSWORD)
@@ -218,23 +253,56 @@ public class TenantService {
         Tenant t = tenantMapper.selectById(id);
         if (t == null) throw new BusinessException("租户不存在");
         int old = t.getDealPrice();
+        String priceUnit = unit(req.getTermUnit());
         t.setDealPrice(req.getPrice());
         t.setTermMonths(req.getMonths());
+        t.setTermUnit(priceUnit);
         t.setPriceNote(req.getNote() == null || req.getNote().isBlank() ? "销售约定成交价" : req.getNote().trim());
         t.setPriceUpdatedAt(LocalDateTime.now());
         t.setPriceUpdatedBy(LoginUser.current() == null ? "system" : LoginUser.current().getAccount());
         tenantMapper.updateById(t);
         logHelper.operation("直接调整租户成交价", t.getName(),
-                old + " → " + req.getPrice() + " 元/年（" + req.getMonths() + " 个月）");
+                old + " → " + req.getPrice() + " 元/年（" + termLabel(req.getMonths(), priceUnit) + "）");
     }
 
-    private String nextAccount() {
-        int i = 1;
+    /** 家族名称全拼生成分发账号：<全拼>@jumengzhe，重名自动追加 2、3…（如 xiangtingxiaoxiangyuxuan@jumengzhe） */
+    private String nextAccount(String familyName) {
+        String pinyin = toPinyin(familyName);
+        if (pinyin.isEmpty()) pinyin = "family";
+        // 账号列 VARCHAR(64)，留足 @jumengzhe 与序号的空间
+        if (pinyin.length() > 40) pinyin = pinyin.substring(0, 40);
+        String base = pinyin + "@jumengzhe";
+        String candidate = base;
+        int i = 2;
         while (adminMapper.selectCount(
-                Wrappers.lambdaQuery(TenantAdmin.class).eq(TenantAdmin::getAccount, "admin" + i + "@jumengzhe")) > 0) {
+                Wrappers.lambdaQuery(TenantAdmin.class).eq(TenantAdmin::getAccount, candidate)) > 0) {
+            String suffix = i + "@jumengzhe";
+            candidate = pinyin.substring(0, Math.min(pinyin.length(), 64 - suffix.length())) + suffix;
             i++;
         }
-        return "admin" + i + "@jumengzhe";
+        return candidate;
+    }
+
+    /** 中文转全拼小写；非中文保留字母数字，其余（·、空格、标点）忽略 */
+    private static String toPinyin(String text) {
+        HanyuPinyinOutputFormat format = new HanyuPinyinOutputFormat();
+        format.setCaseType(HanyuPinyinCaseType.LOWERCASE);
+        format.setToneType(HanyuPinyinToneType.WITHOUT_TONE);
+        format.setVCharType(HanyuPinyinVCharType.WITH_V);
+        StringBuilder sb = new StringBuilder();
+        for (char c : text.toCharArray()) {
+            if (Character.isLetterOrDigit(c) && c < 128) {
+                sb.append(Character.toLowerCase(c));
+                continue;
+            }
+            try {
+                String[] pys = PinyinHelper.toHanyuPinyinStringArray(c, format);
+                if (pys != null && pys.length > 0) sb.append(pys[0]);
+            } catch (Exception ignored) {
+                // 非汉字（emoji / 特殊符号）忽略，不影响账号生成
+            }
+        }
+        return sb.toString();
     }
 
     /** 小工具类：判断角色是否可直接改价（避免循环依赖，直接读枚举） */

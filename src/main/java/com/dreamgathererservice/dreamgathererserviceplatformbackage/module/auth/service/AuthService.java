@@ -10,6 +10,7 @@ import com.dreamgathererservice.dreamgathererserviceplatformbackage.module.auth.
 import com.dreamgathererservice.dreamgathererserviceplatformbackage.module.platformuser.entity.PlatformUser;
 import com.dreamgathererservice.dreamgathererserviceplatformbackage.module.platformuser.mapper.PlatformUserMapper;
 import com.dreamgathererservice.dreamgathererserviceplatformbackage.security.LoginUser;
+import com.dreamgathererservice.dreamgathererserviceplatformbackage.security.TokenUtil;
 import com.dreamgathererservice.dreamgathererserviceplatformbackage.util.JwtUtil;
 import com.dreamgathererservice.dreamgathererserviceplatformbackage.util.LogHelper;
 import com.dreamgathererservice.dreamgathererserviceplatformbackage.util.PasswordGenerator;
@@ -28,6 +29,7 @@ public class AuthService {
     private final PasswordEncoder encoder;
     private final PasswordGenerator passwordGenerator;
     private final LogHelper logHelper;
+    private final TokenUtil tokenUtil;
 
     @Transactional
     public LoginVO login(LoginReq req, HttpServletRequest http) {
@@ -66,6 +68,8 @@ public class AuthService {
         }
         u.setPasswordHash(passwordGenerator.hash(req.getNewPassword()));
         userMapper.updateById(u);
+        // 密码变更后该账号所有旧 token 立即失效
+        tokenUtil.bump(u.getAccount());
         logHelper.operation("修改本人密码", u.getAccount(), u.getName());
     }
 
