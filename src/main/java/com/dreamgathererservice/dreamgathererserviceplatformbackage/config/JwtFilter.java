@@ -32,10 +32,7 @@ public class JwtFilter extends OncePerRequestFilter {
                 Claims claims = jwtUtil.parse(token);
                 // 登出或角色/密码/状态变更后旧 token 立即失效
                 if (tokenUtil.isInvalidated(token, claims)) {
-                    SecurityContextHolder.clearContext();
-                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-                    response.setContentType("application/json;charset=UTF-8");
-                    response.getWriter().write("{\"code\":4011,\"message\":\"会话已失效，请重新登录\"}");
+                    writeUnauthorized(response, 4011, "会话已失效，请重新登录");
                     return;
                 }
                 LoginUser user = new LoginUser();
@@ -44,10 +41,20 @@ public class JwtFilter extends OncePerRequestFilter {
                 user.setRole(claims.get("role", String.class));
                 var auth = new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities());
                 SecurityContextHolder.getContext().setAuthentication(auth);
-            } catch (Exception ignored) {
-                SecurityContextHolder.clearContext();
+            } catch (Exception e) {
+                // 过期/篡改/格式错误的 token 必须返回 401，不能继续以匿名身份访问而得到 403
+                writeUnauthorized(response, 4011, "登录已过期，请重新登录");
+                return;
             }
         }
         chain.doFilter(request, response);
+    }
+
+    /** 统一返回可识别的 401 业务响应，前端据此清会话并跳登录 */
+    private void writeUnauthorized(HttpServletResponse response, int code, String message) throws IOException {
+        SecurityContextHolder.clearContext();
+        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        response.setContentType("application/json;charset=UTF-8");
+        response.getWriter().write("{\"code\":" + code + ",\"message\":\"" + message + "\"}");
     }
 }
